@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Sketchfab Asset Browser v1.3.1 (Windows/macOS, static glTF, Maya 2025+ OpenPBR).
+"""Sketchfab Asset Browser v1.4.0 (Windows/macOS, static glTF, Maya 2025+ OpenPBR).
 Run entire file in Maya Python Script Editor, or import and call show().
 No third-party Python packages. Sketchfab API token belongs to each user.
 """
-import os, re, json, struct, base64, zipfile, shutil, tempfile, urllib.request, urllib.parse, hashlib
+import os, re, json, struct, base64, zipfile, shutil, tempfile, urllib.request, urllib.parse, urllib.error, hashlib
 import sys, subprocess, math
 from pathlib import Path
 import maya.cmds as c
@@ -17,7 +17,7 @@ def safe(s):
 
 # On macOS, use the OS-provided curl rather than Maya's embedded SSL library.
 # Keep certificate and hostname checks enabled on both platforms.
-USER_AGENT = 'MayaSketchfabAssetBrowser/1.3.1'
+USER_AGENT = 'MayaSketchfabAssetBrowser/1.4.0'
 MAC_CURL = '/usr/bin/curl'
 
 def https_url(url):
@@ -136,24 +136,287 @@ def cache_dir():
     return root
 
 def acquire(uid, token):
-    if not re.fullmatch(r'[a-fA-F0-9]{32}',uid): raise ValueError('Invalid Sketchfab UID')
-    root = cache_dir() / uid
-    if (root/'_complete').exists():
-        paths = list(root.rglob('*.gltf'))
-        if paths: return paths[0]
-    if not token: raise ValueError('Enter your own Sketchfab API token first.')
-    result = request(API+'models/'+uid+'/download', token)
-    url = result.get('gltf',{}).get('url')
-    if not url: raise ValueError('No glTF download available.')
-    with tempfile.TemporaryDirectory(dir=str(cache_dir())) as tmp:
-        t=Path(tmp); z=t/'asset.zip'; unpack=t/'unpack'; unpack.mkdir()
-        request(url, target=z); extract(z,unpack)
-        paths=list(unpack.rglob('*.gltf'))
-        if not paths: raise ValueError('No .gltf file in archive.')
-        rel=paths[0].relative_to(unpack)
-        if root.exists(): shutil.rmtree(root)
-        shutil.move(str(unpack),str(root)); (root/'_complete').touch()
-        return root/rel
+    """Compatibility entry point. UI uses a non-blocking SketchfabDownloadJob.
+
+    Script callers are synchronous and receive TransferInterrupted when the
+    connection stalls. The browser offers Retry / Cancel for this condition.
+    """
+    job=SketchfabDownloadJob(uid,token,cache_dir())
+    try:
+        return job.run(lambda stage,done,total:None)
+    finally:
+        job.cleanup()
+
+
+# Large Sketchfab archives have no absolute 90-second deadline. A transfer
+# continues while data arrives. When the connection stalls, the main Qt thread
+# offers Retry / Cancel instead of displaying a fatal timeout popup.
+ARCHIVE_STALL_SECONDS = 60
+ARCHIVE_MAX_BYTES = 6 * 1024 * 1024 * 1024
+
+class TransferInterrupted(Exception):
+    """A retryable network interruption; the temporary archive is retained."""
+
+class TransferCancelled(Exception):
+    """A user-initiated cancellation; incomplete archive is discarded."""
+
+
+def _sf_check_cancel(cancel):
+    if cancel is not None and cancel.is_set():
+        raise TransferCancelled('Download cancelled.')
+
+
+def _sf_content_total(headers, offset=0):
+    """Read transfer total from HTTP headers without mistaking a range for total."""
+    if not headers:
+        return None
+    import re as _re
+    value = headers.get('Content-Range', '')
+    match = _re.search(r'/([0-9]+)\s*$', value)
+    if match:
+        return int(match.group(1))
+    value = headers.get('Content-Length', '')
+    if value.strip().isdigit():
+        return int(value) + (offset if headers.get('Status') == '206' else 0)
+    return None
+
+
+def _sf_curl_headers(path):
+    """Curl -D may contain redirects; use only the last HTTP header section."""
+    try:
+        text = Path(path).read_text(encoding='iso-8859-1', errors='replace')
+    except OSError:
+        return {}
+    for block in reversed(re.split(r'\r?\n\r?\n', text)):
+        lines = block.splitlines()
+        if lines and lines[0].startswith('HTTP/'):
+            result = {'Status': lines[0].split()[1] if len(lines[0].split())>1 else ''}
+            for line in lines[1:]:
+                if ':' in line:
+                    k, v = line.split(':', 1)
+                    result[k.strip().title()] = v.strip()
+            return result
+    return {}
+
+
+def _sf_mac_stream(url, destination, expected, progress, cancel):
+    """Watch curl's output file from a worker; URLs and auth never hit argv/logs."""
+    import time
+    https_url(url)
+    path = Path(destination)
+    offset = path.stat().st_size if path.exists() else 0
+    resume = offset > 0
+    fd, header = tempfile.mkstemp(prefix='sf_head_', dir=str(path.parent))
+    os.close(fd)
+    args = [MAC_CURL, '-q', '--silent', '--show-error', '--fail',
+            '--proto', '=https', '--proto-redir', '=https', '--location',
+            '--connect-timeout', '20', '--speed-limit', '1',
+            '--speed-time', str(ARCHIVE_STALL_SECONDS),
+            '--max-filesize', str(ARCHIVE_MAX_BYTES), '--max-redirs', '5',
+            '--dump-header', header, '--write-out', '%{http_code}', '--config', '-']
+    if resume:
+        args += ['--continue-at', '-']
+    cfg = ('url = ' + curl_quote(url) + '\noutput = ' +
+           curl_quote(str(path)) + '\nheader = ' +
+           curl_quote('User-Agent: ' + USER_AGENT) + '\n')
+    env = os.environ.copy()
+    for key in ('DYLD_LIBRARY_PATH','DYLD_FALLBACK_LIBRARY_PATH',
+                'DYLD_INSERT_LIBRARIES','SSL_CERT_FILE','SSL_CERT_DIR'):
+        env.pop(key, None)
+    proc = None
+    try:
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        proc.stdin.write(cfg.encode('utf-8'))
+        proc.stdin.close()
+        last_emit = 0.
+        total = expected
+        while proc.poll() is None:
+            if cancel.is_set():
+                proc.terminate()
+                try: proc.wait(timeout=3)
+                except subprocess.TimeoutExpired: proc.kill(); proc.wait()
+                raise TransferCancelled('Download cancelled.')
+            hdr = _sf_curl_headers(header)
+            total = _sf_content_total(hdr,offset) or expected
+            done = path.stat().st_size if path.exists() else 0
+            if done > ARCHIVE_MAX_BYTES:
+                proc.kill(); proc.wait()
+                raise ValueError('Archive exceeds 6 GB safety limit.')
+            now = time.monotonic()
+            if now-last_emit >= .25:
+                progress('Downloading archive', done, total)
+                last_emit = now
+            time.sleep(.12)
+        stdout = proc.stdout.read().decode('ascii', errors='replace').strip()
+        proc.stderr.read()  # Never expose stderr: it may contain signed URLs.
+        _sf_check_cancel(cancel)
+        done = path.stat().st_size if path.exists() else 0
+        hdr = _sf_curl_headers(header)
+        total = _sf_content_total(hdr,offset) or expected
+        progress('Downloading archive', done, total)
+        if proc.returncode == 33 and resume:
+            # Range not supported. A subsequent user-approved retry starts fresh.
+            path.unlink(missing_ok=True)
+            raise TransferInterrupted('The server did not support resuming; retry will download from the beginning.')
+        if proc.returncode == 28:
+            raise TransferInterrupted('No data was received for %s seconds.' % ARCHIVE_STALL_SECONDS)
+        if proc.returncode:
+            if proc.returncode in (35,51,58,60,77,83,90,91):
+                raise RuntimeError('HTTPS certificate/TLS validation failed (curl %d).' % proc.returncode)
+            if proc.returncode in (18,52,55,56):
+                raise TransferInterrupted('The network connection was interrupted (curl %d).' % proc.returncode)
+            if proc.returncode == 63:
+                raise ValueError('Archive exceeds size safety limit.')
+            if stdout in ('401','403'):
+                raise TransferInterrupted('The download link expired or was rejected. Retry to obtain a fresh link.')
+            raise RuntimeError('Download failed (HTTP %s, curl %d).' % (stdout or 'unknown',proc.returncode))
+        if not (stdout.isdigit() and 200<=int(stdout)<300):
+            raise RuntimeError('Download failed (HTTP %s).' % (stdout or 'unknown'))
+        if resume and stdout != '206':
+            # Defensive: never accept a full response appended to a partial ZIP.
+            path.unlink(missing_ok=True)
+            raise TransferInterrupted('Resume was not accepted. Retry will start a fresh download.')
+        if not done:
+            raise TransferInterrupted('The downloaded archive is empty.')
+        return done
+    except OSError as exc:
+        raise TransferInterrupted('Could not complete network transfer: '+str(exc)) from None
+    finally:
+        if proc and proc.poll() is None:
+            proc.kill(); proc.wait()
+        try: os.unlink(header)
+        except OSError: pass
+
+
+def _sf_urllib_stream(url, destination, expected, progress, cancel):
+    """Chunked HTTPS stream for Windows and non-curl environments."""
+    import socket
+    path = Path(destination)
+    offset = path.stat().st_size if path.exists() else 0
+    headers = {'User-Agent': USER_AGENT}
+    if offset:
+        headers['Range'] = 'bytes=%d-' % offset
+    opener = urllib.request.build_opener(SecureRedirect(False))
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers),
+                         timeout=ARCHIVE_STALL_SECONDS) as response:
+            https_url(response.geturl())
+            status = getattr(response, 'status', response.getcode())
+            if offset and status != 206:
+                # A server ignoring Range sends full data; discard old partial.
+                offset = 0
+            if offset and status == 206:
+                content_range = response.headers.get('Content-Range', '')
+                if not content_range.startswith('bytes %d-' % offset):
+                    path.unlink(missing_ok=True)
+                    raise TransferInterrupted('The server returned an unexpected range. Retry will start fresh.')
+            mode = 'ab' if offset else 'wb'
+            h = dict(response.headers.items()); h['Status'] = str(status)
+            total = _sf_content_total(h,offset) or expected
+            done = offset
+            progress('Downloading archive', done, total)
+            with open(path,mode) as f:
+                while True:
+                    _sf_check_cancel(cancel)
+                    data = response.read1(64*1024) if hasattr(response,'read1') else response.read(64*1024)
+                    if not data: break
+                    done += len(data)
+                    if done > ARCHIVE_MAX_BYTES:
+                        raise ValueError('Archive exceeds 6 GB safety limit.')
+                    f.write(data)
+                    progress('Downloading archive', done, total)
+            _sf_check_cancel(cancel)
+            if total is not None and done < total:
+                raise TransferInterrupted('The connection ended before the archive finished.')
+            return done
+    except (TimeoutError, socket.timeout) as exc:
+        raise TransferInterrupted('No data was received for %s seconds.' % ARCHIVE_STALL_SECONDS) from None
+    except urllib.error.HTTPError as exc:
+        if exc.code in (408,429,500,502,503,504,416,403):
+            if exc.code == 416:
+                path.unlink(missing_ok=True)
+            raise TransferInterrupted('Download server returned HTTP %d. Retry to obtain a fresh link.' % exc.code) from None
+        raise RuntimeError('Download server returned HTTP %d.' % exc.code) from None
+    except urllib.error.URLError as exc:
+        raise TransferInterrupted('The network connection was interrupted. Please retry.') from None
+
+
+class SketchfabDownloadJob:
+    """Retains partial archive only while a user may choose to retry."""
+    def __init__(self, uid, token, project_cache):
+        if not re.fullmatch(r'[a-fA-F0-9]{32}',uid):
+            raise ValueError('Invalid Sketchfab UID')
+        self.uid=uid; self.token=token; self.cache=Path(project_cache)
+        self.root=self.cache/uid; self.cancel=threading.Event()
+        self.tmp=None; self.archive=None; self.expected=None
+
+    def cleanup(self):
+        if self.tmp is not None:
+            self.tmp.cleanup(); self.tmp=None; self.archive=None
+
+    def run(self, progress):
+        try:
+            _sf_check_cancel(self.cancel)
+            if (self.root/'_complete').exists():
+                paths=list(self.root.rglob('*.gltf'))
+                if paths:
+                    progress('Using cached model',1,1)
+                    return paths[0]
+            self.cache.mkdir(parents=True, exist_ok=True)
+            if self.tmp is None:
+                self.tmp=tempfile.TemporaryDirectory(prefix='sf_model_',dir=str(self.cache))
+                self.archive=Path(self.tmp.name)/'asset.zip'
+            progress('Getting secure download link',0,None)
+            try:
+                result=request(API+'models/'+self.uid+'/download',self.token,timeout=40)
+            except Exception as exc:
+                if _sf_retryable_error(exc):
+                    raise TransferInterrupted('The Sketchfab API did not respond. Retry to continue.') from None
+                raise
+            _sf_check_cancel(self.cancel)
+            item=result.get('gltf') or {}
+            url=item.get('url')
+            if not url:
+                raise ValueError('No glTF download available for this model.')
+            size=item.get('size')
+            self.expected=int(size) if isinstance(size,(int,float)) and size>0 else None
+            https_url(url)
+            progress('Downloading archive',self.archive.stat().st_size if self.archive.exists() else 0,self.expected)
+            if sys.platform=='darwin' and os.path.isfile(MAC_CURL):
+                _sf_mac_stream(url,self.archive,self.expected,progress,self.cancel)
+            else:
+                _sf_urllib_stream(url,self.archive,self.expected,progress,self.cancel)
+            _sf_check_cancel(self.cancel)
+            if not zipfile.is_zipfile(self.archive):
+                self.archive.unlink(missing_ok=True)
+                raise TransferInterrupted('Downloaded file was incomplete or invalid. Retry from the beginning.')
+            progress('Extracting archive',0,None)
+            unpack=Path(self.tmp.name)/'unpack'
+            if unpack.exists(): shutil.rmtree(unpack)
+            unpack.mkdir()
+            extract(self.archive,unpack)
+            _sf_check_cancel(self.cancel)
+            paths=list(unpack.rglob('*.gltf'))
+            if not paths:
+                raise ValueError('No .gltf file in archive.')
+            rel=paths[0].relative_to(unpack)
+            if self.root.exists():
+                shutil.rmtree(self.root)
+            shutil.move(str(unpack),str(self.root))
+            (self.root/'_complete').touch()
+            return self.root/rel
+        finally:
+            if self.cancel.is_set():
+                self.cleanup()
+
+
+def _sf_retryable_error(exc):
+    value=str(exc).lower()
+    return any(t in value for t in ('timed out','timeout','temporarily unavailable',
+                                    'network','connection reset','connection aborted',
+                                    'curl 28','http 429','http 500','http 502','http 503','http 504'))
+
 
 # Khronos KHR_materials_pbrSpecularGlossiness -> metallic/roughness approximation.
 # Based on the archived Khronos extension conversion example. The source values
@@ -594,7 +857,7 @@ class Browser(QtWidgets.QDialog):
     def __init__(self,parent=None):
         super(Browser,self).__init__(parent)
         self.setObjectName('SketchfabAssetBrowserV13')
-        self.setWindowTitle('Sketchfab Asset Browser v1.3.1 | Windows / macOS | OpenPBR')
+        self.setWindowTitle('Sketchfab Asset Browser v1.4.0 | Windows / macOS | OpenPBR')
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose,True)
         self.resize(850,790); self.setMinimumSize(520,600)
         self.rows=[]; self.next=None; self.page=0; self.view_epoch=0; self.detail_epoch=0
@@ -602,6 +865,8 @@ class Browser(QtWidgets.QDialog):
         self.events=queue.Queue(); self.grid_pool=ThreadPoolExecutor(max_workers=4,thread_name_prefix='SFThumb')
         self.detail_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='SFPreview')
         self.search_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='SFSearch')
+        self.download_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='SFDownload')
+        self.transfer_id=0; self.transfer_state=None; self.import_job=None; self.import_model_data=None; self.import_credit=None; self.import_project_root=None
         self.grid_pending=0; self.grid_done=0; self.grid_failed=0
         self.placeholder=self.make_placeholder()
         layout=QtWidgets.QVBoxLayout(self)
@@ -629,6 +894,12 @@ class Browser(QtWidgets.QDialog):
         self.info=QtWidgets.QPlainTextEdit(); self.info.setReadOnly(True); self.info.setFixedHeight(160); self.info.setPlainText('Select an asset to inspect its license and author.'); detail.addWidget(self.info,1); layout.addLayout(detail)
         self.open_button=self.button(layout,'Open selected model on Sketchfab',self.open_model)
         self.import_button=self.button(layout,'Download & Import OpenPBR',self.download); self.import_button.setMinimumHeight(38)
+        download_row=QtWidgets.QHBoxLayout()
+        self.download_bar=QtWidgets.QProgressBar(); self.download_bar.setRange(0,100); self.download_bar.setValue(0); self.download_bar.setVisible(False)
+        download_row.addWidget(self.download_bar,1)
+        self.stop_button=self.button(download_row,'Cancel download',self.cancel_download); self.stop_button.setVisible(False)
+        layout.addLayout(download_row)
+        self.download_info=QtWidgets.QLabel(''); self.download_info.setWordWrap(True); self.download_info.setVisible(False); layout.addWidget(self.download_info)
         self.button(layout,'Import local .gltf (static, no login)',self.import_local)
         layout.addWidget(QtWidgets.QLabel('Textures: original resolution | Cache: project/sourceimages/Sketchfab'))
         self.status=QtWidgets.QLabel('Ready'); self.status.setWordWrap(True); layout.addWidget(self.status)
@@ -651,7 +922,7 @@ class Browser(QtWidgets.QDialog):
         def done(f):
             if f.cancelled(): return
             try: events.put((key,f.result(),None))
-            except Exception as exc: events.put((key,None,str(exc)))
+            except Exception as exc: events.put((key,None,('TransferInterrupted: ' if isinstance(exc,TransferInterrupted) else '')+str(exc)))
         future.add_done_callback(done); return future
     def cancel_grid(self):
         self.view_epoch+=1
@@ -719,7 +990,7 @@ class Browser(QtWidgets.QDialog):
     def update_buttons(self):
         self.search_button.setEnabled(not self.loading); self.next_button.setEnabled(bool(self.next) and not self.loading)
         selected=0<=self.results.currentRow()<len(self.rows) and not self.loading
-        self.open_button.setEnabled(selected); self.import_button.setEnabled(selected)
+        self.open_button.setEnabled(selected); self.import_button.setEnabled(selected and self.transfer_state is None)
     def model(self):
         i=self.results.currentRow()
         if not 0<=i<len(self.rows): raise ValueError('Select an asset first.')
@@ -764,6 +1035,45 @@ class Browser(QtWidgets.QDialog):
                 elif self.results.item(i):
                     self.results.item(i).setIcon(QtGui.QIcon(pix.scaled(164,104,QtCore.Qt.KeepAspectRatio,QtCore.Qt.SmoothTransformation)))
                 self.grid_status()
+            elif kind=='import_detail':
+                if key[1]!=self.transfer_id or self.transfer_state!='detail': continue
+                if error:
+                    if _sf_retryable_error(error): self._offer_retry('detail','Model details could not be retrieved.')
+                    else:
+                        self._clear_transfer(); self.status.setText('Error: '+error[:140]); QtWidgets.QMessageBox.warning(self,'Sketchfab',error[:280])
+                    continue
+                try: self._detail_ready(value)
+                except Exception as exc:
+                    self._clear_transfer(); self.status.setText('Error: '+str(exc)[:140]); QtWidgets.QMessageBox.warning(self,'Sketchfab',str(exc)[:280])
+            elif kind=='import_progress':
+                if key[1]!=self.transfer_id or self.transfer_state!='asset': continue
+                phase,done,total=value; self._set_transfer_ui(phase,done,total)
+            elif kind=='import_asset':
+                if key[1]!=self.transfer_id or self.transfer_state!='asset': continue
+                if self.import_job and self.import_job.cancel.is_set():
+                    self._clear_transfer(); self.status.setText('Download cancelled.'); continue
+                if error:
+                    if 'TransferInterrupted' in error or _sf_retryable_error(error):
+                        self._offer_retry('asset',error.replace('TransferInterrupted:',''))
+                    else:
+                        self._clear_transfer(); self.status.setText('Error: '+error[:140]); QtWidgets.QMessageBox.warning(self,'Sketchfab',error[:280])
+                    continue
+                name=self.import_model_data.get('name','Asset'); credit=self.import_credit
+                if self.import_project_root != workspace_root():
+                    QtWidgets.QMessageBox.warning(self,'Sketchfab',
+                        'ダウンロード中にSet Projectが変更されました。\n'
+                        '誤ったプロジェクトへ読み込まないためインポートを中止します。\n'
+                        '元のプロジェクトに戻し、再度取り込んでください。')
+                    self._clear_transfer(); self.status.setText('Import cancelled: Set Project changed.')
+                    continue
+                try:
+                    self.transfer_state='import'; self.stop_button.setVisible(False)
+                    self._set_transfer_ui('Importing into Maya')
+                    (cache_dir()/self.import_model_data['uid']/'ATTRIBUTION.txt').write_text(credit,encoding='utf-8')
+                    self.finish(value,name,credit)
+                except Exception as exc:
+                    self.status.setText('Import failed: '+str(exc)[:140]); QtWidgets.QMessageBox.warning(self,'Sketchfab',str(exc)[:280])
+                finally: self._clear_transfer()
             elif kind=='detail':
                 _,page,epoch,i=key
                 if page!=self.page or epoch!=self.detail_epoch or i!=self.results.currentRow(): continue
@@ -778,13 +1088,112 @@ class Browser(QtWidgets.QDialog):
             raise RuntimeError('Could not open the system web browser.')
     def open_model(self):
         m=self.model(); self.open_url(m.get('viewerUrl') or 'https://sketchfab.com/3d-models/'+m['uid'])
+    def _set_transfer_ui(self, stage, done=0, total=None):
+        self.download_bar.setVisible(True)
+        self.download_info.setVisible(True)
+        if total and total>0:
+            pct=min(100,max(0,int(done*100/total)))
+            self.download_bar.setRange(0,100); self.download_bar.setValue(pct)
+            info='%s: %d%% (%.1f / %.1f MB)' % (stage,pct,done/1048576.,total/1048576.)
+        else:
+            self.download_bar.setRange(0,0)
+            info=('%s: %.1f MB received (total size unknown)' % (stage,done/1048576.)) if done else stage+'…'
+        self.download_info.setText(info)
+        self.status.setText(info)
+
+    def _clear_transfer(self):
+        if self.import_job:
+            self.import_job.cleanup()
+        self.import_job=None
+        self.transfer_state=None
+        self.import_model_data=None
+        self.import_credit=None
+        self.import_project_root=None
+        self.download_bar.setVisible(False)
+        self.download_info.setVisible(False)
+        self.stop_button.setVisible(False)
+        self.update_buttons()
+
+    def cancel_download(self):
+        if self.transfer_state is None: return
+        if self.import_job:
+            self.import_job.cancel.set()
+        if self.transfer_state == 'detail':
+            self.transfer_id+=1  # Ignore any in-flight metadata response.
+            self._clear_transfer()
+            self.status.setText('Download cancelled.')
+        else:
+            self.stop_button.setEnabled(False)
+            self.status.setText('Cancelling download…')
+
+    def _start_detail(self):
+        self.transfer_state='detail'; self.stop_button.setVisible(True); self.stop_button.setEnabled(True)
+        self._set_transfer_ui('Getting model details')
+        uid=self.import_model_data['uid']; key=self.transfer_id
+        self.enqueue(self.download_pool,('import_detail',key),lambda:request(API+'models/'+uid,timeout=40))
+        self.update_buttons()
+
+    def _start_asset(self):
+        self.transfer_state='asset'; self.stop_button.setVisible(True); self.stop_button.setEnabled(True)
+        self._set_transfer_ui('Preparing secure download')
+        job=self.import_job; key=self.transfer_id; events=self.events
+        def work():
+            import time
+            last=[0.]
+            def report(stage,done,total):
+                now=time.monotonic()
+                if now-last[0] >= .22 or stage!='Downloading archive':
+                    events.put((('import_progress',key), (stage,done,total),None)); last[0]=now
+            return job.run(report)
+        self.enqueue(self.download_pool,('import_asset',key),work)
+        self.update_buttons()
+
+    def _offer_retry(self,phase,detail):
+        if self.closed: return
+        question=('通信が一時停止したか、時間がかかっています。\n'
+                  '取得済みのデータは可能なら保持します。\n\n'
+                  '続けますか？（再接続・再試行）\n\n'+detail[:190])
+        box=QtWidgets.QMessageBox(self)
+        box.setWindowTitle('Sketchfab ダウンロード')
+        box.setIcon(QtWidgets.QMessageBox.Question)
+        box.setText(question)
+        resume=box.addButton('続ける（再試行）',QtWidgets.QMessageBox.AcceptRole)
+        box.addButton('キャンセル',QtWidgets.QMessageBox.RejectRole)
+        box.setDefaultButton(resume)
+        box.exec() if hasattr(box,'exec') else box.exec_()
+        if box.clickedButton() is resume:
+            if phase=='detail': self._start_detail()
+            else: self._start_asset()
+        else:
+            if self.import_job: self.import_job.cancel.set()
+            self._clear_transfer(); self.status.setText('Download cancelled.')
+
     def download(self):
-        m=self.model(); detail=request(API+'models/'+m['uid']); credit=self.credit(detail)
-        if c.confirmDialog(title='License / Attribution',message=credit+'\n\nImport this asset under its license?',button=['Import','Cancel'],defaultButton='Import',cancelButton='Cancel',dismissString='Cancel')!='Import': return
+        if self.transfer_state is not None: return
+        m=self.model()
+        if not re.fullmatch(r'[a-fA-F0-9]{32}',m.get('uid','')):
+            raise ValueError('Invalid Sketchfab model UID.')
+        self.import_model_data=dict(m)
+        self.transfer_id+=1
+        self._start_detail()
+
+    def _detail_ready(self,detail):
+        m=self.import_model_data
+        if not m: return
+        credit=self.credit(detail)
+        if c.confirmDialog(title='License / Attribution',message=credit+'\n\nImport this asset under its license?',
+                  button=['Import','Cancel'],defaultButton='Import',cancelButton='Cancel',dismissString='Cancel')!='Import':
+            self._clear_transfer(); self.status.setText('Import cancelled.'); return
         if not confirm_project_copy(self):
-            self.status.setText('Import cancelled: Set Project first (File → Set Project).')
-            return
-        token=self.token.text().strip(); path=acquire(m['uid'],token); (cache_dir()/m['uid']/'ATTRIBUTION.txt').write_text(credit,encoding='utf-8'); self.finish(path,m.get('name','Asset'),credit)
+            self._clear_transfer(); self.status.setText('Import cancelled: Set Project first (File → Set Project).'); return
+        token=self.token.text().strip()
+        if not token:
+            self._clear_transfer(); raise ValueError('Enter your own Sketchfab API token first.')
+        self.import_credit=credit
+        self.import_project_root=workspace_root()
+        self.import_job=SketchfabDownloadJob(m['uid'],token,cache_dir())
+        self._start_asset()
+
     def import_local(self):
         paths=c.fileDialog2(fileMode=1,fileFilter='glTF (*.gltf)',caption='Import local glTF') or []
         if not paths: return
@@ -803,7 +1212,8 @@ class Browser(QtWidgets.QDialog):
         if warnings: c.confirmDialog(title='Imported with limitations',message='\n'.join(warnings),button=['OK'])
     def closeEvent(self,event):
         self.closed=True; self.timer.stop(); self.cancel_grid(); self.cancel_detail()
-        for pool in (self.grid_pool,self.detail_pool,self.search_pool): pool.shutdown(wait=False,cancel_futures=True)
+        if self.import_job: self.import_job.cancel.set()
+        for pool in (self.grid_pool,self.detail_pool,self.search_pool,self.download_pool): pool.shutdown(wait=False,cancel_futures=True)
         super(Browser,self).closeEvent(event)
 
 def show():

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "nTools",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "tools": [
     {
       "id": "sketchfab",
@@ -9,9 +9,9 @@
       "entry": "show",
       "label": "Sketchfab Asset Browser",
       "short": "SF",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "icon": "sketchfab.png",
-      "description": "Static glTF/OpenPBR import, Specular-Glossiness conversion and Set Project confirmation"
+      "description": "Static glTF/OpenPBR, Specular-Glossiness, Set Project, background streaming download with progress/retry/cancel"
     },
     {
       "id": "polyhaven",
@@ -74,7 +74,7 @@
     "scripts/ntools/tools/maya_city_builder.py": "e3200ff543c3974aa14426ef6323570692b8bc0e5be414503ab9059d370db8b9",
     "scripts/ntools/tools/polyhaven_asset_browser.py": "3e50936a994ef549baf2ebb7f3735f504f1c0693b3246339caafdf3a75f22918",
     "scripts/ntools/tools/quadruped_quick_rig.py": "490401df593f436e22ba5f9abc269e135dc3ca45a9682687f93067daf04842c2",
-    "scripts/ntools/tools/sketchfab_asset_browser.py": "49f3751709537ec5f5fee4062dd486ac3d5da9eb3a03bc54244fb512197be355",
+    "scripts/ntools/tools/sketchfab_asset_browser.py": "70cb0d91abb5871eb38bef7c71e82a331aab15649a7c910f1475fc9d86f342ff",
     "scripts/ntools/tools/standin_look_controller.py": "fd5c1306c6955d2bb2722bf01405bc93babe1cf8838c0a9c8ce0b1f5f9e71c48",
     "scripts/ntools/icons/city.png": "12c0f8a7e70ab282a9db18768d41881c41eb36d24e3b76e6000aa30c46418cec",
     "scripts/ntools/icons/collector.png": "ef09173cfbec957b60b1f25f483062df85dc8c72ca690bbb057e0c816b9607a3",

@@ -1,4 +1,4 @@
-# nTools v1.0.26
+# nTools v1.0.27
 
 Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / OpenPBR利用環境）を想定。実機での動作確認は配布前に行ってください。
 
@@ -13,13 +13,15 @@ Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / O
 
 | アイコン | ツール・操作マニュアル | バージョン | 機能 |
 |---|---|---|---|
-| [![SF](scripts/ntools/icons/sketchfab.png)](docs/tools/sketchfab.md) | [Sketchfab Asset Browser](docs/tools/sketchfab.md) | 1.3.1 | 静的glTFモデル、Specular-Glossiness自動変換、OpenPBR |
+| [![SF](scripts/ntools/icons/sketchfab.png)](docs/tools/sketchfab.md) | [Sketchfab Asset Browser](docs/tools/sketchfab.md) | 1.4.0 | glTFモデル、非同期ダウンロード・進捗率・再試行、OpenPBR |
 | [![PH](scripts/ntools/icons/polyhaven.png)](docs/tools/polyhaven.md) | [PolyHaven Asset Browser](docs/tools/polyhaven.md) | 5.4.8 | 植物SSSとASS Look Controller（SSS・Base Color・Coat）、木ごとのASS、HDRI |
 | [![CITY](scripts/ntools/icons/city.png)](docs/tools/city_builder.md) | [Maya City Builder](docs/tools/city_builder.md) | 2.4.1 | OSM / PLATEAU / Procedural / 日本風の街並み生成 |
 | [![MAT](scripts/ntools/icons/material.png)](docs/tools/material_creator.md) | [Material Creator](docs/tools/material_creator.md) | 1.3 | ローカルテクスチャ / JSONからOpenPBR作成 |
 | [![RIG](scripts/ntools/icons/quadruped.png)](docs/tools/quadruped.md) | [Quadruped Quick Rig](docs/tools/quadruped.md) | 2.4.0 | 四足ガイド、IK/FK、試験的なリターゲット |
 | [![集合！](scripts/ntools/icons/collector_whistle.png)](docs/tools/data_collector.md) | [データ集合ツール / Data Collector](docs/tools/data_collector.md) | 1.1 | プロジェクト外のテクスチャ・キャッシュ・参照シーン等をコピーして再リンク |
 
+
+> **v1.0.27: Sketchfab Asset Browser v1.4.0** — macOSのアーカイブダウンロードにあった90秒の総時間制限を廃止。ダウンロード進行中は%と転送量を表示し、キャンセル可能にしました。通信が60秒止まった場合は「続ける（再試行）／キャンセル」を確認します。対応サーバーでは途中までのデータから再開し、非対応の場合は最初からやり直します。UIを止めないバックグラウンド通信へ変更。Maya実機未検証。
 
 > **v1.0.26: SSS Color Exposure / PolyHaven v5.4.8** — Plant SSSタブに **SSS Color Exposure (stops)**（初期値0、-4～+4）を追加。葉・草のSubsurface Color用aiColorCorrectのExposureをArnold User Dataで制御し、Base Color Exposureや元テクスチャには影響しません。ASS出力時にチャンネルを用意するため、**v1.0.25で生成したASSで新機能を使うには最初の1回だけ再生成**が必要です。その後はMayaから調整可能です。SSS Weight=1は葉を暗くする場合があります。Weight 0.1～0.3から調整してください。**Maya 2027実機での動作未検証。**
 

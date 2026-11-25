@@ -83,23 +83,30 @@ class SetProjectTests(unittest.TestCase):
     def test_online_decline_no_download_no_files(self):
         calls=[]
         def project(owner): calls.append('project'); return False
-        ns={'confirm_project_copy':project,'request':lambda *a,**kw:calls.append('request'),
-            'API':'https://api.sketchfab.com/v3/',
-            'c':types.SimpleNamespace(confirmDialog=lambda **kw: 'Import'),
-            'acquire':lambda *a,**kw:calls.append('acquire'),
-            'cache_dir':lambda: calls.append('cache_dir'),
-            'Path':Path}
-        exec(compile_one('download',in_class=True),ns)
+        ns={'confirm_project_copy':project,
+            'c':types.SimpleNamespace(confirmDialog=lambda **kw: 'Import')}
+        exec(compile_one('_detail_ready',in_class=True),ns)
         inst=ns['Only']()
-        inst.model=lambda: {'uid':'123','name':'Demo'}
+        inst.import_model_data={'uid':'123','name':'Demo'}
         inst.credit=lambda m:'credit'
         inst.token=types.SimpleNamespace(text=lambda: 'private token')
         inst.status=types.SimpleNamespace(setText=lambda x:calls.append('status'))
-        inst.finish=lambda *a:calls.append('finish')
-        # license metadata lookup necessarily occurs before showing license dialog
-        ns['request']=lambda *args,**kw: {'uid':'123'}
+        inst._clear_transfer=lambda:calls.append('clear')
+        inst._start_asset=lambda:calls.append('start_asset')
+        inst._detail_ready({'uid':'123'})
+        self.assertEqual(calls,['project','clear','status'])
+
+    def test_online_download_starts_async_without_network_on_ui_thread(self):
+        calls=[]
+        ns={'re':__import__('re')}
+        exec(compile_one('download',in_class=True),ns)
+        inst=ns['Only']()
+        inst.transfer_state=None; inst.transfer_id=1
+        inst.model=lambda:{'uid':'0'*32,'name':'Demo'}
+        inst._start_detail=lambda:calls.append('async')
         inst.download()
-        self.assertEqual(calls,['project','status'])
+        self.assertEqual(calls,['async'])
+        self.assertEqual(inst.transfer_id,2)
 
     def test_local_decline_does_not_import(self):
         calls=[]
