@@ -25,7 +25,7 @@ SHELF = 'nTools'
 PACKAGE = 'ntools'
 MAX_BYTES = 32 * 1024 * 1024
 _RESTART_REQUIRED = False
-INSTALLER_VERSION = '1.0.23'
+INSTALLER_VERSION = '1.0.30'
 _SEPARATOR = '<ntools:shelf-separator>'
 _SHELF_SAVE_PENDING = False
 _UPDATE_BUSY = False
@@ -358,9 +358,9 @@ def _tool_button(t):
 def _sync_management_buttons(m):
     """Add known new tool buttons without deleting or recreating the shelf.
 
-    Migrates the original four-tool layout, optional City Builder and optional
-    Data Collector to the current six-tool layout. Unknown controls stop the
-    migration. Existing tool commands and the rest of Maya UI are untouched.
+    Migrates the original four-tool layout and v1.0.28 layouts to the current
+    sequence: SF, PH, CITY, MAT, RIG, VDB, ARN, 集合!, Separator, Help, Uninstall, Update.
+    Unknown controls stop migration; do not rebuild or delete the shelf.
     """
     global _SHELF_SAVE_PENDING
     cmds, _ = _maya()
@@ -372,10 +372,10 @@ def _sync_management_buttons(m):
         raise RuntimeError('管理対象外の項目があります。シェルフは変更しません。')
     tools = m['tools']
     ids = [t['id'] for t in tools]
-    if ids != ['sketchfab','polyhaven','city','material','quadruped','collector']:
+    if ids != ['sketchfab','polyhaven','city','material','quadruped','embergen','arnold_presets','collector']:
         raise RuntimeError('未対応のツール構成です。シェルフは変更しません。')
     expected = [_tool_button(t)['command'].strip() for t in tools]
-    optional = {expected[2],expected[5]}  # City and Collector were added later.
+    optional = {expected[ids.index(k)] for k in ('city','embergen','arnold_presets','collector')}
     original = [expected[i] for i in (0,1,3,4)]
     kinds = ('help','uninstall','update')
     command_for = {k:_management_button(k)['command'].strip() for k in kinds}
@@ -393,11 +393,12 @@ def _sync_management_buttons(m):
     # Image paths are not part of the shelf command signature. Older versions
     # may have the correct buttons but still point to the old, text-bearing
     # collector.png icon. Update this one button only, never rebuild the shelf.
-    collector_icon=(_target()/'icons'/tools[5]['icon']).as_posix()
+    collector_idx = ids.index('collector')
+    collector_icon=(_target()/'icons'/tools[collector_idx]['icon']).as_posix()
     collector_button=None
     icon_outdated=False
-    if expected[5] in items:
-        collector_button=_button_paths(shelf)[items.index(expected[5])]
+    if expected[collector_idx] in items:
+        collector_button=_button_paths(shelf)[items.index(expected[collector_idx])]
         previous_icon=cmds.shelfButton(collector_button,q=True,image1=True) or ''
         icon_outdated=(str(previous_icon).replace('\\','/') != collector_icon)
     if items==goal and not _SHELF_SAVE_PENDING and not icon_outdated:
@@ -419,7 +420,8 @@ def _sync_management_buttons(m):
             cmds.shelfLayout(shelf,e=True,position=(item.split('|')[-1],index))
     try:
         _SHELF_SAVE_PENDING=True
-        for idx in (2,5):
+        for tool_id in ('city','embergen','arnold_presets','collector'):
+            idx=ids.index(tool_id)
             t=tools[idx]
             command=expected[idx]
             if command not in items:
@@ -441,7 +443,7 @@ def _sync_management_buttons(m):
         # Resolve the current control again after Maya has moved buttons.
         if icon_outdated:
             current=_button_paths(shelf)
-            collector_button=current[actual.index(expected[5])]
+            collector_button=current[actual.index(expected[collector_idx])]
             cmds.shelfButton(collector_button,e=True,image1=collector_icon)
             applied=cmds.shelfButton(collector_button,q=True,image1=True) or ''
             if str(applied).replace('\\','/') != collector_icon:
@@ -471,7 +473,7 @@ def add_help_button():
         m = _installed()
         if m is None or 'scripts/ntools/icons/help.png' not in m['files']:
             raise RuntimeError('先にnTools v1.0.8以降を導入してください。')
-        if not _confirm('nToolsのCity Builder・管理ボタン・Separatorを確認・追加します。既存のタブは削除しません。','Add'): return
+        if not _confirm('nToolsの追加ツール・管理ボタン・Separatorを確認・追加します。既存のタブは削除しません。','Add'): return
         _notify(_sync_management_buttons(m))
     except Exception as exc:
         traceback.print_exc(); _notify('ボタン追加中止：\n'+str(exc))
@@ -752,6 +754,15 @@ def _hot_update_blockers(changed):
                                            or _executor_busy(getattr(obj, 'pool', None))
                                            or _executor_busy(getattr(obj, 'thumb_pool', None))):
                     blockers.append('PolyHaven: ダウンロード・検索の終了を待ってください')
+                continue
+            if short == 'embergen_volume_importer':
+                if cmds.window('emberGenVolumeImporter', exists=True):
+                    blockers.append('EmberGen Volume Importer: ウィンドウを閉じてください')
+                continue
+            if short == 'arnold_scene_render_presets':
+                if (cmds.window('arnoldSceneRenderPresets', exists=True)
+                        or cmds.window('arnoldSceneRenderPresetsReport', exists=True)):
+                    blockers.append('Arnold Scene Render Presets: ウィンドウを閉じてください')
                 continue
             if short == 'data_collector':
                 if cmds.window('nToolsDataCollectorWindow', exists=True):

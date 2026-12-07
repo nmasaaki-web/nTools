@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "nTools",
-  "version": "1.0.27",
+  "version": "1.0.30",
   "tools": [
     {
       "id": "sketchfab",
@@ -55,6 +55,26 @@
       "opens_on_import": true
     },
     {
+      "id": "embergen",
+      "module": "embergen_volume_importer",
+      "entry": "show",
+      "label": "EmberGen Volume Importer",
+      "short": "VDB",
+      "version": "1.5.2",
+      "icon": "embergen.png",
+      "description": "Original EmberGen v1.5.2: OpenVDB sequences, Arnold Fire + Smoke/Smoke Only, temperature controls, optional Bifrost VP2 preview"
+    },
+    {
+      "id": "arnold_presets",
+      "module": "arnold_scene_render_presets",
+      "entry": "show",
+      "label": "Arnold Scene Render Presets",
+      "short": "ARN",
+      "version": "2.1",
+      "icon": "arnold_presets.png",
+      "description": "CPU/GPU render presets, AA/ray depths, optional transparent/volume adjustments, denoisers and pre-apply comparison"
+    },
+    {
       "id": "collector",
       "module": "data_collector",
       "entry": "show",
@@ -66,19 +86,23 @@
     }
   ],
   "files": {
-    "install.py": "32937f6e4bde29a0e58e0840470cfd379b08bce38240e8602ffd66cfad2de591",
+    "install.py": "e8e064e04df3af886ffc70a428ca7eed20949b27a7f64c08e66a24577b54ee02",
     "scripts/ntools/__init__.py": "3972bc6b98bf19e70af91f8eef9e120894463bcb9ccf72aa3261f0695181bf65",
     "scripts/ntools/tools/__init__.py": "3972bc6b98bf19e70af91f8eef9e120894463bcb9ccf72aa3261f0695181bf65",
+    "scripts/ntools/tools/arnold_scene_render_presets.py": "bcd305de24084aac9f93f2b58eade98d6db0afe72375a9d0e7248f0a1438a581",
     "scripts/ntools/tools/data_collector.py": "8a61c26a3fa332ecbc1d20c22937eb5a4a2effd4de19f99a03f37aaccec6f2b3",
+    "scripts/ntools/tools/embergen_volume_importer.py": "7f8ac2a9f9e1c772d75cb516e47c4c97311157698854dcd0570c3604534e32c0",
     "scripts/ntools/tools/material_creator.py": "36e16e108120600abddacec4a6415cb9ce408b78063720ca1542bb05bfcb00e1",
     "scripts/ntools/tools/maya_city_builder.py": "e3200ff543c3974aa14426ef6323570692b8bc0e5be414503ab9059d370db8b9",
     "scripts/ntools/tools/polyhaven_asset_browser.py": "3e50936a994ef549baf2ebb7f3735f504f1c0693b3246339caafdf3a75f22918",
     "scripts/ntools/tools/quadruped_quick_rig.py": "490401df593f436e22ba5f9abc269e135dc3ca45a9682687f93067daf04842c2",
     "scripts/ntools/tools/sketchfab_asset_browser.py": "70cb0d91abb5871eb38bef7c71e82a331aab15649a7c910f1475fc9d86f342ff",
     "scripts/ntools/tools/standin_look_controller.py": "fd5c1306c6955d2bb2722bf01405bc93babe1cf8838c0a9c8ce0b1f5f9e71c48",
+    "scripts/ntools/icons/arnold_presets.png": "cd954aa0ceb223a83284d9af2939c605aa58a162d993c0ba336a313d1d33f753",
     "scripts/ntools/icons/city.png": "12c0f8a7e70ab282a9db18768d41881c41eb36d24e3b76e6000aa30c46418cec",
     "scripts/ntools/icons/collector.png": "ef09173cfbec957b60b1f25f483062df85dc8c72ca690bbb057e0c816b9607a3",
     "scripts/ntools/icons/collector_whistle.png": "ef09173cfbec957b60b1f25f483062df85dc8c72ca690bbb057e0c816b9607a3",
+    "scripts/ntools/icons/embergen.png": "95ac232192be7059fe1abf2c8a5493552011799186223e11cfa30913643d4b54",
     "scripts/ntools/icons/help.png": "21af284d81387fecac3ab4226f9378c03e1a84dcbb090f717c5a849a379c8f5d",
     "scripts/ntools/icons/material.png": "b946aa685512079926ea59f118b86a66f7286c95265fb269ede5331fd1d9d50a",
     "scripts/ntools/icons/polyhaven.png": "309e91197d7430f498e01429da59d11324d995135c2f69bff392657066814156",

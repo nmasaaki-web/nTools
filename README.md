@@ -1,4 +1,11 @@
-# nTools v1.0.27
+# nTools v1.0.30
+
+
+> **v1.0.30: Arnold Scene Render Presets v2.1追加** — 提供されたv2.1スクリプトを統合し、**VDB → ARN → 集合！** の順にシェルフボタンを配置。CPU/GPU別の画質プリセット、透明物・ボリューム設定、Denoiser、Current→Targetの適用前確認に対応。Update時は旧nToolsの既知ボタンを保持し、ARNボタンだけ追加します。元のレンダリング設定ロジックは変更せず、import時の自動起動のみnTools用に変更しました。**Maya 2027/MtoAでの実機検証は未実施**です。[詳細](docs/tools/arnold_presets.md)。
+
+> **v1.0.29: VDBボタンの位置変更** — シェルフの順序を **SF → PH → CITY → MAT → RIG → VDB → 集合！ → Separator → Help → Uninstall → Update** に統一。新規インストールだけでなくv1.0.28からのUpdateでも、他のボタン・シェルフを削除せず最小限の移動だけで順序を修正します。EmberGen Volume Importer v1.5.2など、ツールの処理コードは変更していません。
+
+> **v1.0.28: EmberGen Volume Importer v1.5.2追加** — 提供されたオリジナルのv1.5.2スクリプトをnToolsへ統合。Arnold aiVolume・Smoke/Fire、VDB連番検出、Temperature Range、親TransformのChannel Boxコントロール、オプションのBifrost VP2表示（Lightweight/Density Only/Original Display）に対応します。VDBの作成・プレビューの処理ロジックは元ファイルと同じです。**Maya 2027とBifrostの実機検証は未実施**です。既存の6ツールのコードは変更しません。[詳細](docs/tools/embergen.md)。
 
 Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / OpenPBR利用環境）を想定。実機での動作確認は配布前に行ってください。
 
@@ -18,6 +25,8 @@ Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / O
 | [![CITY](scripts/ntools/icons/city.png)](docs/tools/city_builder.md) | [Maya City Builder](docs/tools/city_builder.md) | 2.4.1 | OSM / PLATEAU / Procedural / 日本風の街並み生成 |
 | [![MAT](scripts/ntools/icons/material.png)](docs/tools/material_creator.md) | [Material Creator](docs/tools/material_creator.md) | 1.3 | ローカルテクスチャ / JSONからOpenPBR作成 |
 | [![RIG](scripts/ntools/icons/quadruped.png)](docs/tools/quadruped.md) | [Quadruped Quick Rig](docs/tools/quadruped.md) | 2.4.0 | 四足ガイド、IK/FK、試験的なリターゲット |
+| [![VDB](scripts/ntools/icons/embergen.png)](docs/tools/embergen.md) | [EmberGen Volume Importer](docs/tools/embergen.md) | 1.5.2 | OpenVDB連番・Arnold Fire/Smoke・オプションのBifrost VP2プレビュー |
+| [![ARN](scripts/ntools/icons/arnold_presets.png)](docs/tools/arnold_presets.md) | [Arnold Scene Render Presets](docs/tools/arnold_presets.md) | 2.1 | CPU/GPUレンダープリセット・透明物/ボリューム・デノイザー・変更前後の比較 |
 | [![集合！](scripts/ntools/icons/collector_whistle.png)](docs/tools/data_collector.md) | [データ集合ツール / Data Collector](docs/tools/data_collector.md) | 1.1 | プロジェクト外のテクスチャ・キャッシュ・参照シーン等をコピーして再リンク |
 
 
@@ -61,8 +70,8 @@ v1.0.9以降、インストール時に利用上の注意の確認・同意が�
 
 1. [GitHub](https://github.com/nmasaaki-web/nTools) の Code → Download ZIP を選択し、展開する。
 2. Mayaを起動し、Fileメニュー・メニューセット・シェルフが正常に表示されていることを確認。作業中のシーンを保存する。
-3. 展開した `install.py` をMayaのビューポートへドラッグ＆ドロップ。確認画面で免責事項・利用上の注意を読み、**「利用上の注意を確認し、内容に同意します。」** にチェックを入れる。チェックすると **Install + Shelf** と **Files Only** が有効になる。**Install + Shelf** を選ぶと、未登録ならnToolsシェルフを作成し、既知の旧構成なら不足するCity Builder・データ集合ツール・管理ボタン・Separatorだけを追加する。**Files Only** は本体だけを導入する（安全確認用）。同意しない場合はCancelを選択すると、ファイルもシェルフも変更されない。
-4. 初回導入は再起動不要。nToolsタブを選び、6ツール、Separator、Help、Uninstall、右端Updateをすぐに使用できる。初回の実機検証では後から再起動してシェルフの保持も確認する。
+3. 展開した `install.py` をMayaのビューポートへドラッグ＆ドロップ。確認画面で免責事項・利用上の注意を読み、**「利用上の注意を確認し、内容に同意します。」** にチェックを入れる。チェックすると **Install + Shelf** と **Files Only** が有効になる。**Install + Shelf** を選ぶと、未登録ならnToolsシェルフを作成し、既知の旧構成なら不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorだけを追加する。**Files Only** は本体だけを導入する（安全確認用）。同意しない場合はCancelを選択すると、ファイルもシェルフも変更されない。
+4. 初回導入は再起動不要。nToolsタブを選び、8ツール、Separator、Help、Uninstall、右端Updateをすぐに使用できる。初回の実機検証では後から再起動してシェルフの保持も確認する。
 
 ドラッグできない場合はScript Editorの **Python** タブで実行し、展開した `install.py` を選択：
 
@@ -76,7 +85,7 @@ if p:
 
 ## 旧版 v1.0.0〜1.0.2 からの移行（重要）
 
-旧版のUpdateはシェルフを再登録するため、**旧版のUpdateを押さず**、最新版のZIPをダウンロードして上記のインストールを行う。まずFiles Onlyを選択し、Mayaを再起動してUIが正常か確認することを推奨。Files Onlyでは既存のnToolsシェルフを変更しない。再起動後、正常な既知のシェルフならUpdateで不足するCity Builder・データ集合ツール・管理ボタン・Separatorを追加できる。タブがない場合は次のRepair Shelfを実行する。
+旧版のUpdateはシェルフを再登録するため、**旧版のUpdateを押さず**、最新版のZIPをダウンロードして上記のインストールを行う。まずFiles Onlyを選択し、Mayaを再起動してUIが正常か確認することを推奨。Files Onlyでは既存のnToolsシェルフを変更しない。再起動後、正常な既知のシェルフならUpdateで不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorを追加できる。タブがない場合は次のRepair Shelfを実行する。
 
 ## 管理・修復・アンインストール
 
@@ -92,13 +101,13 @@ from ntools import installer as nt
 nt.manage()
 ```
 
-- **Update**：GitHub mainの新しいバージョンを確認して本体を更新。最新版の場合も既存シェルフを確認し、既知の構成なら不足するCity Builder / データ集合ツール / Help / UninstallとSeparatorを追加して順序を整える。シェルフ全体は再構築しない。v1.0.11以降は更新対象のツールが閉じていれば、原則として再起動不要。実行中ならファイル置換前に中止して終了後の再実行を案内し、Python切替失敗時だけ再起動を求める。
+- **Update**：GitHub mainの新しいバージョンを確認して本体を更新。最新版の場合も既存シェルフを確認し、既知の構成なら不足するCity Builder / VDB / Arnold Presets / データ集合ツール / Help / UninstallとSeparatorを追加して順序を整える。シェルフ全体は再構築しない。v1.0.11以降は更新対象のツールが閉じていれば、原則として再起動不要。実行中ならファイル置換前に中止して終了後の再実行を案内し、Python切替失敗時だけ再起動を求める。
 - **Repair Shelf**：シェルフが存在しないときにだけ登録。既存タブは変更しない。既存のタブを作り直したい場合はMaya標準のShelf EditorでnToolsのみを削除・保存し、再起動してからRepair Shelf。既存のシェルフファイルが残っている場合は安全のため中止する。
 - **Add Help Button**：管理用の手動同期（通常はUpdateで不要）。CITYをMATの左に追加し、RIG → Separator → Help → Uninstall → Updateの順にする。元の4ツールと他のシェルフは変更しない。
 - **Add Uninstall Button**：旧管理メニューとの互換用。Add Help Buttonと同じ管理ボタン同期を行う。
 - **Uninstall**：ボタンを押すとMaya標準の確認ウィンドウが表示されます。削除を承認した場合にのみnTools専用シェルフと本体を削除します。本体は復元可能なバックアップに移動し、Maya.env・他のシェルフ・シーンは変更しません。キャンセルした場合はアンインストールしません。通信や生成処理中のツールがある場合、不正なシェルフ設定や管理対象外のボタンがある場合は中止します。正常に終了したらMayaを再起動してください。
 
-Updateは本体更新に加え、必要な場合だけCity Builder・データ集合ツール・管理ボタン・Separatorを同期します。UninstallはMaya標準の確認ウィンドウから完結する方式です。
+Updateは本体更新に加え、必要な場合だけCity Builder・VDB・Arnold Presets・データ集合ツール・管理ボタン・Separatorを同期します。UninstallはMaya標準の確認ウィンドウから完結する方式です。
 
 初回導入では再起動不要です。v1.0.11以降の更新では未使用のツールを読み込み直すため原則再起動不要です。通信・生成処理中のツールは閉じてからUpdateを再実行してください。旧v1.0.10以前からの初回移行時、および安全なコード切替に失敗した場合、アンインストール後は再起動が必要です。
 
@@ -108,9 +117,9 @@ Updateは本体更新に加え、必要な場合だけCity Builder・データ�
 
 1. GitHubに最新版が公開されている状態で、既存のシェルフ右端のUpdateを押す。
 2. 本体更新後、Mayaを再起動する。旧版の更新処理はCITYの追加を知らないため、シェルフ構成不一致と表示されることがある。本体更新が完了していれば再起動後のUpdateで移行できる。
-3. **Updateをもう一度押す。** 本体が最新版でも不足するCity Builder・データ集合ツール・管理ボタン・Separatorを確認・追加する。SF → PH → CITY → MAT → RIG → 集合！ → Separator → Help → Uninstall → Updateの順になる。この操作だけなら再起動不要。
+3. **Updateをもう一度押す。** 本体が最新版でも不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorを確認・追加する。SF → PH → CITY → MAT → RIG → VDB → ARN → 集合！ → Separator → Help → Uninstall → Updateの順になる。この操作だけなら再起動不要。
 
-既にv1.0.8以降を読み込んでいる場合、Updateの1回の操作で本体更新とシェルフの同期を行う。ただしv1.0.10以前のUpdaterを実行してv1.0.11に移行する最初の1回は、旧Updaterの仕様上再起動が必要。新規導入は最初から9ボタンと1個のSeparatorを登録する。
+既にv1.0.8以降を読み込んでいる場合、Updateの1回の操作で本体更新とシェルフの同期を行う。ただしv1.0.10以前のUpdaterを実行してv1.0.11に移行する最初の1回は、旧Updaterの仕様上再起動が必要。新規導入は最初から11ボタンと1個のSeparatorを登録する。
 
 カスタムボタンや未知のツール構成がある場合、自動同期を中止して本体を保持する。既知のCity Builder・データ集合ツールの追加のみ自動移行対象。未知のツール追加・削除は対象外。
 

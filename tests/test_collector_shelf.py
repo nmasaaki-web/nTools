@@ -96,6 +96,50 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual(saved,[True])
         self.assertIn('集合アイコン更新',message)
 
+    def test_upgrade_six_tool_layout_inserts_only_embergen(self):
+        expected,tail=self.signatures()
+        migrated,message,saved,edits=self.execute(expected[:5]+[expected[7]]+tail,current_icon=True)
+        self.assertEqual(migrated,expected+tail)
+        self.assertIn('EmberGen Volume Importer',message)
+        self.assertEqual(len(saved),1)
+        self.assertEqual(edits,[])
+
+    def test_reorder_from_v1028_without_recreating_buttons(self):
+        expected,tail=self.signatures()
+        # v1.0.28 had [RIG, collector, VDB]. v1.0.29 puts VDB first.
+        old=expected[:5]+[expected[7],expected[5]]+tail
+        migrated,message,saved,edits=self.execute(old,current_icon=True)
+        self.assertEqual(migrated,expected+tail)
+        self.assertEqual(saved,[True])
+        self.assertEqual(edits,[])
+        self.assertIn('Arnold Scene Render Presets',message)
+
+    def test_older_shelf_with_only_rig_and_collector_migrates(self):
+        expected,tail=self.signatures()
+        before=expected[:5]+[expected[7]]+tail
+        migrated,message,saved,edits=self.execute(before,current_icon=True)
+        self.assertEqual(migrated,expected+tail)
+        self.assertEqual(saved,[True])
+        self.assertIn('EmberGen',message)
+
+    def test_upgrade_v1029_inserts_arn_between_vdb_and_collector(self):
+        expected,tail=self.signatures()
+        old=expected[:6]+expected[7:]+tail
+        migrated,message,saved,edits=self.execute(old,current_icon=True)
+        self.assertEqual(migrated,expected+tail)
+        self.assertEqual(saved,[True])
+        self.assertIn('Arnold Scene Render Presets',message)
+        self.assertEqual(edits,[])
+
+    def test_upgrade_v1028_reorders_vdb_and_inserts_arn(self):
+        expected,tail=self.signatures()
+        old=expected[:5]+[expected[7],expected[5]]+tail
+        migrated,message,saved,edits=self.execute(old,current_icon=True)
+        self.assertEqual(migrated,expected+tail)
+        self.assertEqual(saved,[True])
+        self.assertIn('Arnold Scene Render Presets',message)
+        self.assertEqual(edits,[])
+
     def test_unknown_shelf_item_rejected(self):
         expected,tail=self.signatures()
         fake=Cmds(expected[:5]+['cmds.deleteUI("MayaWindow")']+tail)
