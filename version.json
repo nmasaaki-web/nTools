@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "nTools",
-  "version": "1.0.30",
+  "version": "1.0.32",
   "tools": [
     {
       "id": "sketchfab",
@@ -60,9 +60,9 @@
       "entry": "show",
       "label": "EmberGen Volume Importer",
       "short": "VDB",
-      "version": "1.5.2",
+      "version": "1.6.1",
       "icon": "embergen.png",
-      "description": "Original EmberGen v1.5.2: OpenVDB sequences, Arnold Fire + Smoke/Smoke Only, temperature controls, optional Bifrost VP2 preview"
+      "description": "OpenVDB with editable Start Frame/Playback Speed/Hide Before Start/Hold Last Frame, Arnold Fire/Smoke and Bifrost VP2 preview"
     },
     {
       "id": "arnold_presets",
@@ -91,7 +91,7 @@
     "scripts/ntools/tools/__init__.py": "3972bc6b98bf19e70af91f8eef9e120894463bcb9ccf72aa3261f0695181bf65",
     "scripts/ntools/tools/arnold_scene_render_presets.py": "bcd305de24084aac9f93f2b58eade98d6db0afe72375a9d0e7248f0a1438a581",
     "scripts/ntools/tools/data_collector.py": "8a61c26a3fa332ecbc1d20c22937eb5a4a2effd4de19f99a03f37aaccec6f2b3",
-    "scripts/ntools/tools/embergen_volume_importer.py": "7f8ac2a9f9e1c772d75cb516e47c4c97311157698854dcd0570c3604534e32c0",
+    "scripts/ntools/tools/embergen_volume_importer.py": "1759f76470d244feb0d6abbe7163e8e79511b4ba8311a23ae7f93218715230ca",
     "scripts/ntools/tools/material_creator.py": "36e16e108120600abddacec4a6415cb9ce408b78063720ca1542bb05bfcb00e1",
     "scripts/ntools/tools/maya_city_builder.py": "e3200ff543c3974aa14426ef6323570692b8bc0e5be414503ab9059d370db8b9",
     "scripts/ntools/tools/polyhaven_asset_browser.py": "3e50936a994ef549baf2ebb7f3735f504f1c0693b3246339caafdf3a75f22918",

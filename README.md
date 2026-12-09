@@ -1,5 +1,9 @@
-# nTools v1.0.30
+# nTools v1.0.32
 
+> **v1.0.32: EmberGen Volume Importer v1.6.1 UI簡略化** — 初めからVDBを読み込み直す運用に合わせ、旧v1.5.2の変換ボタンと関連処理を削除。Start Frame / Playback Speed / Hide Before Start / Hold Last Frame、Arnold Fire/Smoke、Bifrost VP2プレビューは維持。シェルフ・他ツールは変更しません。Maya実機での動作確認は未実施です。[詳細](docs/tools/embergen.md)。
+
+
+> **v1.0.31: EmberGen Volume Importer v1.6.0 再生コントロール追加** — VDB連番の**Start Frame / Playback Speed / Hide Before Start / Hold Last Frame**を、取り込み時と親TransformのChannel Boxから調整可能にしました。元VDBファイルは編集・再生成しません。Mayaのシーンに保存されるExpressionでVDBフレームとShape Visibilityを制御し、Bifrost VP2プレビューにも表示状態を同期します。**Frame Offsetは設けません**（Start Frameに統一）。シェルフ順はVDB → ARN → 集合！のまま。Maya実機テストは未実施です。[詳細](docs/tools/embergen.md)。
 
 > **v1.0.30: Arnold Scene Render Presets v2.1追加** — 提供されたv2.1スクリプトを統合し、**VDB → ARN → 集合！** の順にシェルフボタンを配置。CPU/GPU別の画質プリセット、透明物・ボリューム設定、Denoiser、Current→Targetの適用前確認に対応。Update時は旧nToolsの既知ボタンを保持し、ARNボタンだけ追加します。元のレンダリング設定ロジックは変更せず、import時の自動起動のみnTools用に変更しました。**Maya 2027/MtoAでの実機検証は未実施**です。[詳細](docs/tools/arnold_presets.md)。
 
@@ -25,7 +29,7 @@ Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / O
 | [![CITY](scripts/ntools/icons/city.png)](docs/tools/city_builder.md) | [Maya City Builder](docs/tools/city_builder.md) | 2.4.1 | OSM / PLATEAU / Procedural / 日本風の街並み生成 |
 | [![MAT](scripts/ntools/icons/material.png)](docs/tools/material_creator.md) | [Material Creator](docs/tools/material_creator.md) | 1.3 | ローカルテクスチャ / JSONからOpenPBR作成 |
 | [![RIG](scripts/ntools/icons/quadruped.png)](docs/tools/quadruped.md) | [Quadruped Quick Rig](docs/tools/quadruped.md) | 2.4.0 | 四足ガイド、IK/FK、試験的なリターゲット |
-| [![VDB](scripts/ntools/icons/embergen.png)](docs/tools/embergen.md) | [EmberGen Volume Importer](docs/tools/embergen.md) | 1.5.2 | OpenVDB連番・Arnold Fire/Smoke・オプションのBifrost VP2プレビュー |
+| [![VDB](scripts/ntools/icons/embergen.png)](docs/tools/embergen.md) | [EmberGen Volume Importer](docs/tools/embergen.md) | 1.6.1 | VDB連番のStart Frame・Playback Speed・表示範囲制御、Arnold Fire/Smoke、Bifrost VP2プレビュー |
 | [![ARN](scripts/ntools/icons/arnold_presets.png)](docs/tools/arnold_presets.md) | [Arnold Scene Render Presets](docs/tools/arnold_presets.md) | 2.1 | CPU/GPUレンダープリセット・透明物/ボリューム・デノイザー・変更前後の比較 |
 | [![集合！](scripts/ntools/icons/collector_whistle.png)](docs/tools/data_collector.md) | [データ集合ツール / Data Collector](docs/tools/data_collector.md) | 1.1 | プロジェクト外のテクスチャ・キャッシュ・参照シーン等をコピーして再リンク |
 

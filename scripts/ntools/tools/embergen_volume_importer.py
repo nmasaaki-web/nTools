@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EmberGen Volume Importer v1.5.2 | Maya Python 3 / MtoA / optional Bifrost
+# EmberGen Volume Importer v1.6.1 | Maya Python 3 / MtoA / optional Bifrost
 import os
 import re
 import math
@@ -79,6 +79,146 @@ def control(root, name, label, default, targets, minimum=0, maximum=None):
     cmds.addAttr(root, **kw)
     for target in targets:
         cmds.connectAttr(root + '.' + name, target, force=True)
+
+
+
+# Playback is driven by a time-dependent Maya expression (saved in the .ma/.mb
+# scene), not by scriptJobs. This survives reopening and batch rendering.
+# No Frame Offset control: Start Frame has one unambiguous meaning.
+def evaluate_playback(scene_frame, start_frame, speed, source_first, source_last,
+                      hide_before=True, hold_last=False):
+    """Pure reference implementation for the per-frame Maya expression."""
+    if source_last < source_first or speed <= 0 or not math.isfinite(speed):
+        raise ValueError('Invalid VDB frame range or playback speed')
+    elapsed = float(scene_frame) - float(start_frame)
+    offset = math.floor(max(0.0, elapsed) * speed + 0.000001)
+    frame = min(source_last, source_first + offset)
+    visible = ((elapsed >= 0 or not hide_before) and
+               (offset <= source_last - source_first or hold_last))
+    return int(frame), bool(visible)
+
+
+def playback_expression(root, shape, first, last):
+    """Return a Maya MEL expression for one imported VDB sequence.
+
+    Names must be unique, simple, root-level Maya names. They are taken from
+    Maya-created nodes, not user-entered untrusted expression fragments.
+    """
+    root = root.rsplit('|', 1)[-1]
+    shape = shape.rsplit('|', 1)[-1]
+    for node in (root, shape):
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', node):
+            raise ValueError('Unsafe Maya expression node name: ' + node)
+    first, last = int(first), int(last)
+    if last < first:
+        raise ValueError('Invalid source frame range')
+    # Clamp the VDB frame but independently control visibility outside range.
+    # floor() deliberately holds source frames when speed < 1 (no VDB blending).
+    return (
+        'float $egElapsed = frame - {r}.startFrame;\n'
+        'float $egSourceOffset = floor(max(0, $egElapsed) * {r}.playbackSpeed + 0.000001);\n'
+        '{s}.frame = clamp({a}, {b}, {a} + $egSourceOffset);\n'
+        '{s}.visibility = (($egElapsed >= 0 || {r}.hideBeforeStart == 0) && '
+        '($egSourceOffset <= {n} || {r}.holdLastFrame == 1));\n'
+    ).format(r=root, s=shape, a=first, b=last, n=last - first)
+
+
+def _playback_bool(root, name, label, initial):
+    cmds.addAttr(root, longName=name, niceName=label,
+                 attributeType='bool', defaultValue=bool(initial), keyable=True)
+
+
+def create_playback_controls(root, shape, source_first, source_last, start_frame,
+                             playback_speed=1.0, hide_before=True, hold_last=False):
+    """Attach editable Maya timing controls to an aiVolume VDB sequence.
+
+    The parent visibility stays artist-editable. The aiVolume shape visibility
+    and optional Bifrost VP2 child follow the playback range instead.
+    """
+    if not math.isfinite(playback_speed) or not 0.05 <= playback_speed <= 8.0:
+        raise ValueError('Playback Speed must be between 0.05 and 8.0.')
+    if source_last < source_first:
+        raise ValueError('Invalid VDB source range')
+    source = cmds.connectionInfo(shape + '.frame', sourceFromDestination=True) or ''
+    if source:
+        raise RuntimeError('The VDB frame is already driven: ' + source)
+    if cmds.connectionInfo(shape + '.visibility', sourceFromDestination=True):
+        raise RuntimeError('Volume Shape Visibility already has an input. Not overwritten.')
+    attr_names = ('startFrame', 'playbackSpeed', 'hideBeforeStart', 'holdLastFrame',
+                  'egSourceFirst', 'egSourceLast', 'egPlaybackVersion')
+    for name in attr_names:
+        if cmds.objExists(root + '.' + name):
+            raise RuntimeError('Existing playback control not overwritten: ' + name)
+    expression = None
+    created_attrs = []
+    synced = []
+    try:
+        cmds.addAttr(root, longName='startFrame', niceName='Start Frame',
+                     attributeType='long', defaultValue=int(start_frame), keyable=True)
+        created_attrs.append('startFrame')
+        cmds.addAttr(root, longName='playbackSpeed', niceName='Playback Speed',
+                     attributeType='double', defaultValue=float(playback_speed),
+                     minValue=0.05, maxValue=8.0, keyable=True)
+        created_attrs.append('playbackSpeed')
+        _playback_bool(root, 'hideBeforeStart', 'Hide Before Start', hide_before)
+        created_attrs.append('hideBeforeStart')
+        _playback_bool(root, 'holdLastFrame', 'Hold Last Frame', hold_last)
+        created_attrs.append('holdLastFrame')
+        cmds.addAttr(root, longName='egSourceFirst', attributeType='long',
+                     defaultValue=int(source_first), hidden=True)
+        created_attrs.append('egSourceFirst')
+        cmds.addAttr(root, longName='egSourceLast', attributeType='long',
+                     defaultValue=int(source_last), hidden=True)
+        created_attrs.append('egSourceLast')
+        cmds.addAttr(root, longName='egPlaybackVersion', attributeType='long',
+                     defaultValue=1, hidden=True)
+        created_attrs.append('egPlaybackVersion')
+        expression = cmds.expression(
+            name=root.rsplit('|', 1)[-1] + '_VDB_Playback_EXPR',
+            string=playback_expression(root, shape, source_first, source_last),
+            alwaysEvaluate=True)
+        for child in preview_children(root):
+            sync_preview_visibility(shape, child)
+            synced.append(child)
+    except Exception:
+        # Preserve older scenes even when an expression or Bifrost connection
+        # fails to compile. No connection or attribute should be left behind.
+        for child in reversed(synced):
+            target = child + '.visibility'
+            try:
+                if (cmds.connectionInfo(target, sourceFromDestination=True) or '') == shape + '.visibility':
+                    cmds.disconnectAttr(shape + '.visibility', target)
+            except Exception:
+                pass
+        if expression and cmds.objExists(expression):
+            try:
+                cmds.delete(expression)
+            except Exception:
+                pass
+        for name in reversed(created_attrs):
+            try:
+                cmds.deleteAttr(root + '.' + name)
+            except Exception:
+                pass
+        raise
+    print('[EmberGen] Playback: source {}-{}, Maya start {}, speed {}x; '
+          'hide before {}, hold last {}.'.format(
+              source_first, source_last, start_frame, playback_speed,
+              hide_before, hold_last))
+    return expression
+
+
+def sync_preview_visibility(shape, preview_transform):
+    """Keep the Bifrost viewport preview in sync with aiVolume shape visibility."""
+    source = shape + '.visibility'
+    target = preview_transform + '.visibility'
+    old = cmds.connectionInfo(target, sourceFromDestination=True) or ''
+    if old == source:
+        return
+    if old:
+        raise RuntimeError('Existing VP2 visibility connection was not replaced: ' + old)
+    cmds.connectAttr(source, target, force=False)
+
 
 
 def selected_volume():
@@ -346,6 +486,8 @@ def make_preview(root, shape, mode='Lightweight'):
             graph_input(graph, reader, shape + '.frame', 'frame', 'vdb_frame')
         configure_preview_output(graph, reader, mode)
         secure_preview(graph)
+        if cmds.objExists(root + '.egPlaybackVersion'):
+            sync_preview_visibility(shape, child)
         cmds.addAttr(child, longName='egViewportPreview', attributeType='bool', defaultValue=True)
         cmds.setAttr(child + '.egViewportPreview', lock=True)
         try:
@@ -397,6 +539,9 @@ class EmberGenVolumeImporter:
                 raise RuntimeError('Temperature Range must be positive.')
             filename, first, last = sequence_info(path, cmds.checkBox(self.sequence, q=True, value=True))
             start = cmds.intFieldGrp(self.start, q=True, value1=True)
+            speed = cmds.floatFieldGrp(self.playback_speed, q=True, value1=True)
+            hide_before = cmds.checkBox(self.hide_before, q=True, value=True)
+            hold_last = cmds.checkBox(self.hold_last, q=True, value=True)
             name = re.sub(r'[^a-zA-Z0-9_]', '_', cmds.textFieldGrp(self.name, q=True, text=True).strip()) or 'EmberGen_Volume'
             if name[0].isdigit():
                 name = 'VDB_' + name
@@ -414,15 +559,15 @@ class EmberGenVolumeImporter:
                     cmds.setAttr(shape + '.stepSize', 0)
                     cmds.setAttr(shape + '.stepScale', 1)
                     if is_sequence:
-                        end = start + last - first
-                        for time, value in ((start, first), (end, last)):
-                            cmds.setKeyframe(shape, attribute='frame', time=time, value=value,
-                                             inTangentType='linear', outTangentType='linear')
-                        curves = cmds.listConnections(shape + '.frame', source=True, destination=False, type='animCurve') or []
-                        created.extend(curves)
-                        if curves:
-                            cmds.setInfinity(curves, preInfinite='constant', postInfinite='constant')
-                        print('[EmberGen] VDB {}-{} -> Maya {}-{}'.format(first, last, start, end))
+                        # Driven timing replaces fixed keyframe locations. The
+                        # parent Channel Box can be edited after importing.
+                        expr = create_playback_controls(root, shape, first, last, start,
+                                                        playback_speed=speed,
+                                                        hide_before=hide_before,
+                                                        hold_last=hold_last)
+                        created.append(expr)
+                    else:
+                        print('[EmberGen] Static VDB: playback controls are unnecessary.')
                     shader = cmds.shadingNode('aiStandardVolume', asShader=True, name=root + '_VolumeShader')
                     created.append(shader)
                     string_attr(shader, 'densityChannel', 'density')
@@ -518,7 +663,7 @@ class EmberGenVolumeImporter:
     def show(self):
         if cmds.window(self.WINDOW, exists=True):
             cmds.deleteUI(self.WINDOW)
-        cmds.window(self.WINDOW, title='EmberGen Volume Importer v1.5.2', widthHeight=(510, 480), sizeable=True, resizeToFitChildren=False)
+        cmds.window(self.WINDOW, title='EmberGen Volume Importer v1.6.1', widthHeight=(510, 480), sizeable=True, resizeToFitChildren=False)
         form = cmds.formLayout()
         self.scroll = cmds.scrollLayout(
             parent=form, childResizable=True,
@@ -536,6 +681,12 @@ class EmberGenVolumeImporter:
         self.file_field = cmds.textFieldButtonGrp(label='VDB File', buttonLabel='Browse', buttonCommand=self.browse, columnWidth3=(85, 220, 65), adjustableColumn3=2)
         self.sequence = cmds.checkBox(label='Auto Detect VDB Sequence', value=True)
         self.start = cmds.intFieldGrp(numberOfFields=1, label='Maya Start Frame', value1=1, columnWidth2=(155, 120), adjustableColumn2=2)
+        self.playback_speed = cmds.floatFieldGrp(numberOfFields=1, label='Playback Speed', value1=1.0,
+                                               precision=2,
+                                               columnWidth2=(155, 120), adjustableColumn2=2)
+        self.hide_before = cmds.checkBox(label='Hide Before Start', value=True)
+        self.hold_last = cmds.checkBox(label='Hold Last Frame', value=False)
+        cmds.text(label='For sequences: edit Start Frame / Playback Speed on parent Channel Box later.', align='left')
         cmds.separator(height=10)
         cmds.text(label='VOLUME TYPE', font='boldLabelFont', align='left')
         self.mode = cmds.radioButtonGrp(numberOfRadioButtons=2, labelArray2=['Fire + Smoke', 'Smoke Only'], select=1, vertical=True, changeCommand=self.mode_change)
@@ -567,7 +718,7 @@ class EmberGenVolumeImporter:
 # nTools entry point. The original standalone source called its window at import
 # time; keep module import side-effect free to support shelf Update/hot reload.
 def show():
-    """Open the original EmberGen Volume Importer v1.5.2 UI."""
+    """Open EmberGen Volume Importer v1.6.1 with editable playback."""
     return EmberGenVolumeImporter()
 
 

@@ -63,7 +63,7 @@ class ArnoldPresetIntegrationTests(unittest.TestCase):
 
     def test_manifest_position(self):
         m=json.loads((ROOT/'version.json').read_text(encoding='utf-8'))
-        self.assertEqual(m['version'],'1.0.30')
+        self.assertEqual(m['version'],'1.0.32')
         ids=[t['id'] for t in m['tools']]
         idx=ids.index('arnold_presets')
         self.assertEqual(ids[idx-1:idx+2],['embergen','arnold_presets','collector'])
