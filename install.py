@@ -25,7 +25,7 @@ SHELF = 'nTools'
 PACKAGE = 'ntools'
 MAX_BYTES = 32 * 1024 * 1024
 _RESTART_REQUIRED = False
-INSTALLER_VERSION = '1.0.30'
+INSTALLER_VERSION = '1.0.33'
 _SEPARATOR = '<ntools:shelf-separator>'
 _SHELF_SAVE_PENDING = False
 _UPDATE_BUSY = False
@@ -359,7 +359,7 @@ def _sync_management_buttons(m):
     """Add known new tool buttons without deleting or recreating the shelf.
 
     Migrates the original four-tool layout and v1.0.28 layouts to the current
-    sequence: SF, PH, CITY, MAT, RIG, VDB, ARN, 集合!, Separator, Help, Uninstall, Update.
+    sequence: SF, PH, CITY, MAT, RIG, VDB, ARN, ABC, 集合!, Separator, Help, Uninstall, Update.
     Unknown controls stop migration; do not rebuild or delete the shelf.
     """
     global _SHELF_SAVE_PENDING
@@ -372,10 +372,10 @@ def _sync_management_buttons(m):
         raise RuntimeError('管理対象外の項目があります。シェルフは変更しません。')
     tools = m['tools']
     ids = [t['id'] for t in tools]
-    if ids != ['sketchfab','polyhaven','city','material','quadruped','embergen','arnold_presets','collector']:
+    if ids != ['sketchfab','polyhaven','city','material','quadruped','embergen','arnold_presets','alembic_baker','collector']:
         raise RuntimeError('未対応のツール構成です。シェルフは変更しません。')
     expected = [_tool_button(t)['command'].strip() for t in tools]
-    optional = {expected[ids.index(k)] for k in ('city','embergen','arnold_presets','collector')}
+    optional = {expected[ids.index(k)] for k in ('city','embergen','arnold_presets','alembic_baker','collector')}
     original = [expected[i] for i in (0,1,3,4)]
     kinds = ('help','uninstall','update')
     command_for = {k:_management_button(k)['command'].strip() for k in kinds}
@@ -420,7 +420,7 @@ def _sync_management_buttons(m):
             cmds.shelfLayout(shelf,e=True,position=(item.split('|')[-1],index))
     try:
         _SHELF_SAVE_PENDING=True
-        for tool_id in ('city','embergen','arnold_presets','collector'):
+        for tool_id in ('city','embergen','arnold_presets','alembic_baker','collector'):
             idx=ids.index(tool_id)
             t=tools[idx]
             command=expected[idx]
@@ -763,6 +763,13 @@ def _hot_update_blockers(changed):
                 if (cmds.window('arnoldSceneRenderPresets', exists=True)
                         or cmds.window('arnoldSceneRenderPresetsReport', exists=True)):
                     blockers.append('Arnold Scene Render Presets: ウィンドウを閉じてください')
+                continue
+            if short == 'alembic_geometry_baker':
+                # Alembic baker may still be exporting even if its UI was closed.
+                if getattr(module, 'BUSY', False):
+                    blockers.append('Alembic Geometry Baker: ベイク処理中です')
+                elif cmds.window(getattr(module, 'WINDOW', 'nToolsAlembicGeometryBaker'), exists=True):
+                    blockers.append('Alembic Geometry Baker: ウィンドウを閉じてください')
                 continue
             if short == 'data_collector':
                 if cmds.window('nToolsDataCollectorWindow', exists=True):

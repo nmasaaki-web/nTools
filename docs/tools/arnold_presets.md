@@ -1,7 +1,7 @@
 # Arnold Scene Render Presets v2.1
 
 Maya 2027 / MtoA 向けの **シーン全体の Arnold レンダー設定** を、適用前に比較して設定するツールです。
-**nToolsシェルフの `ARN` ボタン（VDBの右、集合！の左）**から開きます。
+**nToolsシェルフの `ARN` ボタン（VDBの右、ABCの左）**から開きます。
 
 ## 基本操作
 

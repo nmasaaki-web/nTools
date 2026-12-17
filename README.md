@@ -1,4 +1,6 @@
-# nTools v1.0.32
+# nTools v1.0.33
+
+> **v1.0.33: Alembic Geometry Baker v1.0.3追加** — 元リグを維持しながらポリゴンのAlembicベイク・再インポート・マテリアル/スムース設定復元・検証・表示レイヤー切替を行うツールです。**ARN → ABC → 集合！** の順にシェルフを配置。Update時にも既存のボタンを保持してABCを追加します。 [操作マニュアル](docs/tools/alembic_baker.md)。Maya実機での動作未検証。
 
 > **v1.0.32: EmberGen Volume Importer v1.6.1 UI簡略化** — 初めからVDBを読み込み直す運用に合わせ、旧v1.5.2の変換ボタンと関連処理を削除。Start Frame / Playback Speed / Hide Before Start / Hold Last Frame、Arnold Fire/Smoke、Bifrost VP2プレビューは維持。シェルフ・他ツールは変更しません。Maya実機での動作確認は未実施です。[詳細](docs/tools/embergen.md)。
 
@@ -31,6 +33,7 @@ Maya向け授業用ツールセット。Windows / macOS、Maya 2027（Arnold / O
 | [![RIG](scripts/ntools/icons/quadruped.png)](docs/tools/quadruped.md) | [Quadruped Quick Rig](docs/tools/quadruped.md) | 2.4.0 | 四足ガイド、IK/FK、試験的なリターゲット |
 | [![VDB](scripts/ntools/icons/embergen.png)](docs/tools/embergen.md) | [EmberGen Volume Importer](docs/tools/embergen.md) | 1.6.1 | VDB連番のStart Frame・Playback Speed・表示範囲制御、Arnold Fire/Smoke、Bifrost VP2プレビュー |
 | [![ARN](scripts/ntools/icons/arnold_presets.png)](docs/tools/arnold_presets.md) | [Arnold Scene Render Presets](docs/tools/arnold_presets.md) | 2.1 | CPU/GPUレンダープリセット・透明物/ボリューム・デノイザー・変更前後の比較 |
+| [![ABC](scripts/ntools/icons/alembic_baker.png)](docs/tools/alembic_baker.md) | [Alembic Geometry Baker](docs/tools/alembic_baker.md) | 1.0.3 | アニメーションメッシュのAlembicベイク・検証・素材復元・レイヤー切替 |
 | [![集合！](scripts/ntools/icons/collector_whistle.png)](docs/tools/data_collector.md) | [データ集合ツール / Data Collector](docs/tools/data_collector.md) | 1.1 | プロジェクト外のテクスチャ・キャッシュ・参照シーン等をコピーして再リンク |
 
 
@@ -74,8 +77,8 @@ v1.0.9以降、インストール時に利用上の注意の確認・同意が�
 
 1. [GitHub](https://github.com/nmasaaki-web/nTools) の Code → Download ZIP を選択し、展開する。
 2. Mayaを起動し、Fileメニュー・メニューセット・シェルフが正常に表示されていることを確認。作業中のシーンを保存する。
-3. 展開した `install.py` をMayaのビューポートへドラッグ＆ドロップ。確認画面で免責事項・利用上の注意を読み、**「利用上の注意を確認し、内容に同意します。」** にチェックを入れる。チェックすると **Install + Shelf** と **Files Only** が有効になる。**Install + Shelf** を選ぶと、未登録ならnToolsシェルフを作成し、既知の旧構成なら不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorだけを追加する。**Files Only** は本体だけを導入する（安全確認用）。同意しない場合はCancelを選択すると、ファイルもシェルフも変更されない。
-4. 初回導入は再起動不要。nToolsタブを選び、8ツール、Separator、Help、Uninstall、右端Updateをすぐに使用できる。初回の実機検証では後から再起動してシェルフの保持も確認する。
+3. 展開した `install.py` をMayaのビューポートへドラッグ＆ドロップ。確認画面で免責事項・利用上の注意を読み、**「利用上の注意を確認し、内容に同意します。」** にチェックを入れる。チェックすると **Install + Shelf** と **Files Only** が有効になる。**Install + Shelf** を選ぶと、未登録ならnToolsシェルフを作成し、既知の旧構成なら不足するCity Builder・VDB・ARN・ABC・データ集合ツール・管理ボタン・Separatorだけを追加する。**Files Only** は本体だけを導入する（安全確認用）。同意しない場合はCancelを選択すると、ファイルもシェルフも変更されない。
+4. 初回導入は再起動不要。nToolsタブを選び、9ツール、Separator、Help、Uninstall、右端Updateをすぐに使用できる。初回の実機検証では後から再起動してシェルフの保持も確認する。
 
 ドラッグできない場合はScript Editorの **Python** タブで実行し、展開した `install.py` を選択：
 
@@ -89,7 +92,7 @@ if p:
 
 ## 旧版 v1.0.0〜1.0.2 からの移行（重要）
 
-旧版のUpdateはシェルフを再登録するため、**旧版のUpdateを押さず**、最新版のZIPをダウンロードして上記のインストールを行う。まずFiles Onlyを選択し、Mayaを再起動してUIが正常か確認することを推奨。Files Onlyでは既存のnToolsシェルフを変更しない。再起動後、正常な既知のシェルフならUpdateで不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorを追加できる。タブがない場合は次のRepair Shelfを実行する。
+旧版のUpdateはシェルフを再登録するため、**旧版のUpdateを押さず**、最新版のZIPをダウンロードして上記のインストールを行う。まずFiles Onlyを選択し、Mayaを再起動してUIが正常か確認することを推奨。Files Onlyでは既存のnToolsシェルフを変更しない。再起動後、正常な既知のシェルフならUpdateで不足するCity Builder・VDB・ARN・ABC・データ集合ツール・管理ボタン・Separatorを追加できる。タブがない場合は次のRepair Shelfを実行する。
 
 ## 管理・修復・アンインストール
 
@@ -105,7 +108,7 @@ from ntools import installer as nt
 nt.manage()
 ```
 
-- **Update**：GitHub mainの新しいバージョンを確認して本体を更新。最新版の場合も既存シェルフを確認し、既知の構成なら不足するCity Builder / VDB / Arnold Presets / データ集合ツール / Help / UninstallとSeparatorを追加して順序を整える。シェルフ全体は再構築しない。v1.0.11以降は更新対象のツールが閉じていれば、原則として再起動不要。実行中ならファイル置換前に中止して終了後の再実行を案内し、Python切替失敗時だけ再起動を求める。
+- **Update**：GitHub mainの新しいバージョンを確認して本体を更新。最新版の場合も既存シェルフを確認し、既知の構成なら不足するCity Builder / VDB / Arnold Presets / Alembic Baker / データ集合ツール / Help / UninstallとSeparatorを追加して順序を整える。シェルフ全体は再構築しない。v1.0.11以降は更新対象のツールが閉じていれば、原則として再起動不要。実行中ならファイル置換前に中止して終了後の再実行を案内し、Python切替失敗時だけ再起動を求める。
 - **Repair Shelf**：シェルフが存在しないときにだけ登録。既存タブは変更しない。既存のタブを作り直したい場合はMaya標準のShelf EditorでnToolsのみを削除・保存し、再起動してからRepair Shelf。既存のシェルフファイルが残っている場合は安全のため中止する。
 - **Add Help Button**：管理用の手動同期（通常はUpdateで不要）。CITYをMATの左に追加し、RIG → Separator → Help → Uninstall → Updateの順にする。元の4ツールと他のシェルフは変更しない。
 - **Add Uninstall Button**：旧管理メニューとの互換用。Add Help Buttonと同じ管理ボタン同期を行う。
@@ -121,7 +124,7 @@ Updateは本体更新に加え、必要な場合だけCity Builder・VDB・Arnol
 
 1. GitHubに最新版が公開されている状態で、既存のシェルフ右端のUpdateを押す。
 2. 本体更新後、Mayaを再起動する。旧版の更新処理はCITYの追加を知らないため、シェルフ構成不一致と表示されることがある。本体更新が完了していれば再起動後のUpdateで移行できる。
-3. **Updateをもう一度押す。** 本体が最新版でも不足するCity Builder・VDB・ARN・データ集合ツール・管理ボタン・Separatorを確認・追加する。SF → PH → CITY → MAT → RIG → VDB → ARN → 集合！ → Separator → Help → Uninstall → Updateの順になる。この操作だけなら再起動不要。
+3. **Updateをもう一度押す。** 本体が最新版でも不足するCity Builder・VDB・ARN・ABC・データ集合ツール・管理ボタン・Separatorを確認・追加する。SF → PH → CITY → MAT → RIG → VDB → ARN → ABC → 集合！ → Separator → Help → Uninstall → Updateの順になる。この操作だけなら再起動不要。
 
 既にv1.0.8以降を読み込んでいる場合、Updateの1回の操作で本体更新とシェルフの同期を行う。ただしv1.0.10以前のUpdaterを実行してv1.0.11に移行する最初の1回は、旧Updaterの仕様上再起動が必要。新規導入は最初から11ボタンと1個のSeparatorを登録する。
 

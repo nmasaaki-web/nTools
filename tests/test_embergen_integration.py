@@ -76,9 +76,9 @@ class EmberGenIntegrationTests(unittest.TestCase):
 
     def test_release_has_correct_tool_entry(self):
         m=json.loads((ROOT/'version.json').read_text(encoding='utf-8'))
-        self.assertEqual(m['version'],'1.0.32')
+        self.assertEqual(m['version'],'1.0.33')
         self.assertEqual([x['id'] for x in m['tools']],
-                         ['sketchfab','polyhaven','city','material','quadruped','embergen','arnold_presets','collector'])
+                         ['sketchfab','polyhaven','city','material','quadruped','embergen','arnold_presets','alembic_baker','collector'])
         tool=next(t for t in m['tools'] if t['id']=='embergen')
         self.assertEqual((tool['module'],tool['entry'],tool['version']),
                          ('embergen_volume_importer','show','1.6.1'))

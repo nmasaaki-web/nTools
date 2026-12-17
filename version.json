@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "nTools",
-  "version": "1.0.32",
+  "version": "1.0.33",
   "tools": [
     {
       "id": "sketchfab",
@@ -75,6 +75,16 @@
       "description": "CPU/GPU render presets, AA/ray depths, optional transparent/volume adjustments, denoisers and pre-apply comparison"
     },
     {
+      "id": "alembic_baker",
+      "module": "alembic_geometry_baker",
+      "entry": "show",
+      "label": "Alembic Geometry Baker",
+      "short": "ABC",
+      "version": "1.0.3",
+      "icon": "alembic_baker.png",
+      "description": "Bake evaluated polygon meshes to Alembic with per-face materials, Smooth Mesh Preview, validation and original/cache layer switching"
+    },
+    {
       "id": "collector",
       "module": "data_collector",
       "entry": "show",
@@ -86,9 +96,10 @@
     }
   ],
   "files": {
-    "install.py": "e8e064e04df3af886ffc70a428ca7eed20949b27a7f64c08e66a24577b54ee02",
+    "install.py": "9a187cbaeae77b3d8aa7a9316f58449fd53f2ebd0701727821b77cb0f1fae2e9",
     "scripts/ntools/__init__.py": "3972bc6b98bf19e70af91f8eef9e120894463bcb9ccf72aa3261f0695181bf65",
     "scripts/ntools/tools/__init__.py": "3972bc6b98bf19e70af91f8eef9e120894463bcb9ccf72aa3261f0695181bf65",
+    "scripts/ntools/tools/alembic_geometry_baker.py": "ee500f247c30afec1b7223a8cfea2158b9e556566030e16f48c342132d1be450",
     "scripts/ntools/tools/arnold_scene_render_presets.py": "bcd305de24084aac9f93f2b58eade98d6db0afe72375a9d0e7248f0a1438a581",
     "scripts/ntools/tools/data_collector.py": "8a61c26a3fa332ecbc1d20c22937eb5a4a2effd4de19f99a03f37aaccec6f2b3",
     "scripts/ntools/tools/embergen_volume_importer.py": "1759f76470d244feb0d6abbe7163e8e79511b4ba8311a23ae7f93218715230ca",
@@ -98,6 +109,7 @@
     "scripts/ntools/tools/quadruped_quick_rig.py": "490401df593f436e22ba5f9abc269e135dc3ca45a9682687f93067daf04842c2",
     "scripts/ntools/tools/sketchfab_asset_browser.py": "70cb0d91abb5871eb38bef7c71e82a331aab15649a7c910f1475fc9d86f342ff",
     "scripts/ntools/tools/standin_look_controller.py": "fd5c1306c6955d2bb2722bf01405bc93babe1cf8838c0a9c8ce0b1f5f9e71c48",
+    "scripts/ntools/icons/alembic_baker.png": "d5ae86472610c218636954c98c2bbc56b36989a529299db0acac6e9b00bae142",
     "scripts/ntools/icons/arnold_presets.png": "cd954aa0ceb223a83284d9af2939c605aa58a162d993c0ba336a313d1d33f753",
     "scripts/ntools/icons/city.png": "12c0f8a7e70ab282a9db18768d41881c41eb36d24e3b76e6000aa30c46418cec",
     "scripts/ntools/icons/collector.png": "ef09173cfbec957b60b1f25f483062df85dc8c72ca690bbb057e0c816b9607a3",

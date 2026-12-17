@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maintainer: python release.py 1.0.32 (outside Maya)."""
+"""Maintainer: python release.py 1.0.33 (outside Maya)."""
 import hashlib
 import json
 from pathlib import Path
@@ -15,6 +15,7 @@ TOOLS=[
     dict(id='quadruped',module='quadruped_quick_rig',entry='show_ui',label='Quadruped Quick Rig',short='RIG',version='2.4.0',icon='quadruped.png',description='Four-legged guides, IK/FK and experimental retarget',opens_on_import=True),
     dict(id='embergen',module='embergen_volume_importer',entry='show',label='EmberGen Volume Importer',short='VDB',version='1.6.1',icon='embergen.png',description='OpenVDB with editable Start Frame/Playback Speed/Hide Before Start/Hold Last Frame, Arnold Fire/Smoke and Bifrost VP2 preview'),
     dict(id='arnold_presets',module='arnold_scene_render_presets',entry='show',label='Arnold Scene Render Presets',short='ARN',version='2.1',icon='arnold_presets.png',description='CPU/GPU render presets, AA/ray depths, optional transparent/volume adjustments, denoisers and pre-apply comparison'),
+    dict(id='alembic_baker',module='alembic_geometry_baker',entry='show',label='Alembic Geometry Baker',short='ABC',version='1.0.3',icon='alembic_baker.png',description='Bake evaluated polygon meshes to Alembic with per-face materials, Smooth Mesh Preview, validation and original/cache layer switching'),
     dict(id='collector',module='data_collector',entry='show',label='Data Collector / データ集合ツール',short='集合!',version='1.1',icon='collector_whistle.png',description='Collect external textures, references, caches and Stand-in files into the active Maya project'),
 ]
 
@@ -31,5 +32,5 @@ def main(version):
     print('Manifest generated:',version)
 
 if __name__=='__main__':
-    if len(sys.argv)!=2:raise SystemExit('Usage: python release.py 1.0.32')
+    if len(sys.argv)!=2:raise SystemExit('Usage: python release.py 1.0.33')
     main(sys.argv[1])
